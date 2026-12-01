@@ -21,7 +21,7 @@ n8n -- outbound HTTPS --> Google and other APIs
 | Piece | Role |
 |-------|------|
 | Raspberry Pi 5 + Ubuntu Server 24.04 | Host |
-| Docker (Ubuntu packages `docker.io`, `docker-compose`) | Container runtime |
+| Docker (Ubuntu packages `docker.io` and `docker-compose-v2`) | Container runtime and Compose v2 (`docker compose`) |
 | `n8nio/n8n:2.49.8` | Pinned image, never `latest` |
 | SQLite in a Docker volume | n8n data at `/home/node/.n8n` |
 | Tailscale | Private administration, SSH and HTTPS certificates |
@@ -60,18 +60,19 @@ timedatectl status
 
 ```bash
 sudo apt update
-sudo apt install docker.io docker-compose -y
+sudo apt install docker.io docker-compose-v2 -y
 ```
 
-Verify which Compose you actually have (`docker compose` and `docker-compose` are different programs):
+Verify the installed versions:
 
 ```bash
 docker --version
 docker compose version
-docker-compose --version
-apt-cache policy docker.io docker-compose docker-compose-v2
+apt-cache policy docker.io docker-compose-v2
 sudo systemctl status docker --no-pager
 ```
+
+`docker compose version` should report Compose v2. The legacy `docker-compose` v1 binary (Ubuntu's `docker-compose` package) is a different program and is not used.
 
 Docker-group membership is effectively root access. Grant it deliberately.
 
@@ -99,7 +100,7 @@ docker compose ps
 docker compose logs --tail=100 n8n
 ```
 
-Do not publish expanded `config` output; it can contain secrets. With only the older tool installed, use `docker-compose` with the same arguments.
+Do not publish expanded `config` output; it can contain secrets.
 
 ### 5. Tailscale HTTPS certificates
 
@@ -160,18 +161,20 @@ ingress:
 
 The tunnel does not rewrite the callback URL n8n generates, so compare it with the URI registered at Google.
 
-### 8. Backups and updates
+### 8. Backups, restore and updates
 
-`scripts/backup.sh` archives the data directory to a dated file; `scripts/update.sh` pulls the pinned version you pass in `N8N_VERSION`.
+`scripts/backup.sh` archives the n8n data directory to a dated file in the home directory; `scripts/update.sh` pulls the pinned version you pass in `N8N_VERSION`.
 
 ```bash
 tar -czf ~/n8n-backup-$(date +%Y%m%d).tar.gz ~/n8n/n8n-data/
 N8N_VERSION=2.49.8 ./update.sh
 ```
 
-Before updating: read the release notes, take a backup, update the tag in `docker-compose.yml` to match, run the script, then check HTTPS, credentials, OAuth and webhooks. Changing the tag back does not undo a database migration; roll back by restoring the pre-update backup.
+A backup must hold the SQLite database, any binary data, the encryption key and the local configuration. Keep an off-device copy and restrict access. The archive is taken while n8n may be running, so stop the container first for a fully consistent copy.
 
-A backup must hold the SQLite database, any binary data, the encryption key and the local configuration. Keep an off-device copy and restrict access. Stop the container first for a fully consistent copy.
+No restore script is published. To restore: stop n8n, extract the archive so the data directory is back in place with the original encryption key, start n8n, then check that credentials decrypt and a harmless workflow runs.
+
+Before updating: read the release notes, take a backup, update the tag in `docker-compose.yml` to match `N8N_VERSION`, run the script, then check HTTPS, credentials, OAuth and webhooks. Changing the tag back does not undo a database migration; roll back by restoring the pre-update backup.
 
 ---
 
@@ -189,7 +192,7 @@ A backup must hold the SQLite database, any binary data, the encryption key and 
 | `N8N_ENCRYPTION_KEY` | Required; keep the existing key on an existing instance |
 | `N8N_WEBHOOK_URL` / `N8N_EDITOR_BASE_URL` | Public webhook URL versus private editor URL |
 | Certificates mounted `:ro` | Container cannot modify them |
-| `n8n_data:/home/node/.n8n` | Named volume for data |
+| `n8n_data:/home/node/.n8n` | Docker named volume for data |
 
 Required variables use the `${VAR:?message}` form, so Compose refuses to start with a missing value.
 
@@ -214,10 +217,8 @@ Required variables use the `${VAR:?message}` form, so Compose refuses to start w
 
 These come from comparing the files in the source repository; check them against the live host:
 
-- The Compose reference stores data in the named volume `n8n_data`, while `backup.sh` archives the directory `~/n8n/n8n-data/`. Confirm which location actually holds the live data before relying on the backup script.
-- The documentation uses `docker compose`, while `update.sh` and `renew-certs.sh` call `docker-compose`. They are different programs, so use whichever your host provides.
-- `renew-certs.sh` sets mode 644 on the copied files, including the private key. The source docs acknowledge this and say to keep the certificate directory itself private on the host.
-- The source README still says sanitized backup, restore and update scripts "will be added", although `scripts/` now contains `backup.sh`, `renew-certs.sh` and `update.sh`. No restore script is published.
+- **Docker volume versus host folder.** The Compose reference keeps n8n data in the Docker named volume `n8n_data`, which Docker manages in its own storage area. `backup.sh` and the backup chapter archive a different thing: the host folder `~/n8n/n8n-data/`, described as the data directory. The source does not say how that folder relates to the volume, so confirm on the live host that the folder actually contains the n8n data before relying on the backup.
+- **Private key mode.** `renew-certs.sh` sets mode 644 on the copied files, including the private key. The source docs acknowledge this and say to keep the certificate directory itself private on the host.
 
 ---
 
@@ -250,7 +251,7 @@ Sanitize any output before sharing it: remove tokens, cookies, authorization cod
 ## Final working state
 
 ```text
-Host:         Raspberry Pi 5 (8GB), Ubuntu Server 24.04, Docker from Ubuntu packages
+Host:         Raspberry Pi 5 (8GB), Ubuntu Server 24.04, Docker + Compose v2 from Ubuntu packages
 n8n:          n8nio/n8n:2.49.8, SQLite, HTTPS served by n8n itself
 Private path: Tailscale (SSH, admin, certificates)
 Public path:  Cloudflare Tunnel -> OAuth callback + /webhook/* only, everything else 404
