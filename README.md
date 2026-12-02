@@ -46,6 +46,7 @@ tech-learnings/
 - [ ] N8N workflows
 - [ ] Python automation scripts
 - [ ] Google Cloud APIs (Sheets, Places)
+- [x] [N8N on Raspberry Pi 5 — pinned Docker Compose, Tailscale HTTPS & Cloudflare Tunnel webhooks](automation/n8n-rpi5-selfhosted/N8N-RPi5-Self-Hosted-Manual.md)
 
 ### 🔐 Cybersecurity
 - [ ] Privilege escalation techniques
@@ -58,6 +59,7 @@ tech-learnings/
 
 | Date | Topic | Notes |
 |------|-------|-------|
+| 2026-12-01 | N8N on Raspberry Pi 5 | Pinned n8n image with SQLite, n8n-served Tailscale HTTPS certificates, Cloudflare Tunnel limited to OAuth callback and webhook paths, backup/update/cert-renewal scripts |
 | 2026-10-10 | Agnostic Local DevContainer | Compose-based Dev Container template, named volumes for `node_modules`/npm cache, root-to-`node` ownership fix, full-reset workflow |
 | 2026-10-10 | Linux VMs with QEMU/KVM | KVM/QEMU/libvirt/virt-manager stack, NAT-first VirtIO VM, headless Ubuntu Server managed over `qemu+ssh` |
 | 2026-06-10 | Antigravity IDE on Linux | User-local tarball install, `--no-sandbox` fix, GNOME `.desktop` launcher wiring |
