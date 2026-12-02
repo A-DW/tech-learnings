@@ -86,7 +86,7 @@ mkdir -p n8n-data
 sudo chown 1000:1000 n8n-data
 ```
 
-The n8n container runs as the `node` user (UID 1000), so it must be able to write to `n8n-data`. Keep `n8n-data` out of Git.
+The n8n container runs as the `node` user (UID 1000), so it must be able to write to `n8n-data`.
 
 Replace every placeholder in `.env`. For a **new** instance generate the encryption key:
 
