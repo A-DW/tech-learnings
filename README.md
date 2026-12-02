@@ -38,7 +38,7 @@ tech-learnings/
 
 ### 🏗️ Infrastructure
 - [x] [Linux VMs with QEMU/KVM — libvirt, virt-manager, desktop & headless server setup](infrastructure/qemu-kvm/Linux-VMs-with-QEMU-KVM-Manual.md)
-- [x] [LAMP Offline on Ubuntu Server — USB-based .deb installs, Apache/PHP/MySQL wiring & phpMyAdmin](infrastructure/lamp-offline-school-project/LAMP-Offline-on-Ubuntu-Server-Manual.md)
+- [x] [LAMP Offline School Project — USB-based .deb installs, Apache/PHP/MySQL wiring & phpMyAdmin](infrastructure/lamp-offline-school-project/LAMP-Offline-School-Project-Manual.md)
 - [ ] Ubuntu 24.04 server hardening
 - [ ] Cloudflare tunnels & DNS
 - [ ] Oracle Cloud & self-hosting
@@ -60,7 +60,7 @@ tech-learnings/
 
 | Date | Topic | Notes |
 |------|-------|-------|
-| 2026-12-02 | LAMP Offline on Ubuntu Server | Offline `.deb` installs from a USB drive in dependency order, Apache `ServerName`/`DirectoryIndex`/virtual-host setup, PHP and phpMyAdmin wired into Apache, MySQL users and group permissions |
+| 2026-12-02 | LAMP Offline School Project | Offline `.deb` installs from a USB drive in dependency order, Apache `ServerName`/`DirectoryIndex`/virtual-host setup, PHP and phpMyAdmin wired into Apache, MySQL users and group permissions |
 | 2026-12-01 | N8N on Raspberry Pi 5 | Pinned n8n image with SQLite, n8n-served Tailscale HTTPS certificates, Cloudflare Tunnel limited to OAuth callback and webhook paths, backup/update/cert-renewal scripts |
 | 2026-10-10 | Agnostic Local DevContainer | Compose-based Dev Container template, named volumes for `node_modules`/npm cache, root-to-`node` ownership fix, full-reset workflow |
 | 2026-10-10 | Linux VMs with QEMU/KVM | KVM/QEMU/libvirt/virt-manager stack, NAT-first VirtIO VM, headless Ubuntu Server managed over `qemu+ssh` |
