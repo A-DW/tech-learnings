@@ -35,6 +35,7 @@ tech-learnings/
 - [ ] Git advanced workflows
 - [x] [Antigravity IDE — Linux tarball install, sandbox troubleshooting & GNOME launcher](tools/antigravity-ide/Antigravity-IDE-Manual.md)
 - [x] [Agnostic Local DevContainer — language-agnostic Docker Compose dev environment, volumes & troubleshooting](tools/agnostic-local-devcontainer/Agnostic-Local-DevContainer-Manual.md)
+- [x] [Dare to Install Steam — AppArmor user-namespace fix on Ubuntu, Proton explained & rollback plan](tools/dare-to-install-steam/Dare-to-Install-Steam-Manual.md)
 
 ### 🏗️ Infrastructure
 - [x] [Linux VMs with QEMU/KVM — libvirt, virt-manager, desktop & headless server setup](infrastructure/qemu-kvm/Linux-VMs-with-QEMU-KVM-Manual.md)
@@ -60,6 +61,7 @@ tech-learnings/
 
 | Date | Topic | Notes |
 |------|-------|-------|
+| 2026-12-02 | Dare to Install Steam | Diagnosing Steam's `bwrap` user-namespace failure with sysctl checks and kernel audit logs, app-specific AppArmor `userns` profile, how Proton/Wine/DXVK run Windows games, scoped rollback plan |
 | 2026-12-02 | LAMP Offline School Project | Offline `.deb` installs from a USB drive in dependency order, Apache `ServerName`/`DirectoryIndex`/virtual-host setup, PHP and phpMyAdmin wired into Apache, MySQL users and group permissions |
 | 2026-12-01 | N8N on Raspberry Pi 5 | Pinned n8n image with SQLite, n8n-served Tailscale HTTPS certificates, Cloudflare Tunnel limited to OAuth callback and webhook paths, backup/update/cert-renewal scripts |
 | 2026-10-10 | Agnostic Local DevContainer | Compose-based Dev Container template, named volumes for `node_modules`/npm cache, root-to-`node` ownership fix, full-reset workflow |
