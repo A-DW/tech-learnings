@@ -23,7 +23,7 @@ n8n -- outbound HTTPS --> Google and other APIs
 | Raspberry Pi 5 + Ubuntu Server 24.04 | Host |
 | Docker (Ubuntu packages `docker.io` and `docker-compose-v2`) | Container runtime and Compose v2 (`docker compose`) |
 | `n8nio/n8n:2.49.8` | Pinned image, never `latest` |
-| SQLite in a Docker volume | n8n data at `/home/node/.n8n` |
+| SQLite in a bind-mounted host directory (`./n8n-data`) | n8n data at `/home/node/.n8n` |
 | Tailscale | Private administration, SSH and HTTPS certificates |
 | Cloudflare Tunnel (`cloudflared`) | Public path for selected webhooks and the OAuth callback only |
 
@@ -36,9 +36,10 @@ Tailscale and Cloudflare Tunnel are **separate** network paths. Cloudflare traff
 - **Private by default:** the editor is reachable only over Tailscale. Only the paths third parties genuinely need are published.
 - **Small footprint:** SQLite avoids running a separate database server on a single-board computer.
 - **Predictable upgrades:** a pinned image tag means the version changes only when I change it.
+- **Plain host directory for data:** a bind mount keeps the database and encryption key in an ordinary folder, so the backup script can archive it directly.
 - **No inbound tunnel for outbound work:** Google API calls leave the Pi directly.
 
-Trade-offs: certificate issuance and renewal remain my responsibility, SQLite suits a single instance rather than scaling out, and the Cloudflare path allowlist is not a substitute for webhook authentication.
+Trade-offs: certificate issuance and renewal remain my responsibility, SQLite suits a single instance rather than scaling out, the data directory must be writable by the container user (UID 1000), and the Cloudflare path allowlist is not a substitute for webhook authentication.
 
 ---
 
@@ -76,14 +77,18 @@ sudo systemctl status docker --no-pager
 
 Docker-group membership is effectively root access. Grant it deliberately.
 
-### 3. Prepare the configuration
+### 3. Prepare the configuration and data directory
 
 ```bash
 cp .env.example .env
 chmod 600 .env
+mkdir -p n8n-data
+sudo chown 1000:1000 n8n-data
 ```
 
-Replace every placeholder. For a **new** instance generate the encryption key:
+The n8n container runs as the `node` user (UID 1000), so it must be able to write to `n8n-data`. Keep `n8n-data` out of Git.
+
+Replace every placeholder in `.env`. For a **new** instance generate the encryption key:
 
 ```bash
 openssl rand -hex 32
@@ -101,6 +106,8 @@ docker compose logs --tail=100 n8n
 ```
 
 Do not publish expanded `config` output; it can contain secrets.
+
+The data mount `./n8n-data:/home/node/.n8n` uses a relative host path, so it resolves against the directory that contains the compose file. Run Compose from that directory and confirm the mount source with `docker inspect n8n`.
 
 ### 5. Tailscale HTTPS certificates
 
@@ -163,7 +170,7 @@ The tunnel does not rewrite the callback URL n8n generates, so compare it with t
 
 ### 8. Backups, restore and updates
 
-`scripts/backup.sh` archives the n8n data directory to a dated file in the home directory; `scripts/update.sh` pulls the pinned version you pass in `N8N_VERSION`.
+`scripts/backup.sh` archives the n8n data directory (the bind-mounted `n8n-data` folder) to a dated file in the home directory; `scripts/update.sh` pulls the pinned version you pass in `N8N_VERSION`.
 
 ```bash
 tar -czf ~/n8n-backup-$(date +%Y%m%d).tar.gz ~/n8n/n8n-data/
@@ -192,7 +199,7 @@ Before updating: read the release notes, take a backup, update the tag in `docke
 | `N8N_ENCRYPTION_KEY` | Required; keep the existing key on an existing instance |
 | `N8N_WEBHOOK_URL` / `N8N_EDITOR_BASE_URL` | Public webhook URL versus private editor URL |
 | Certificates mounted `:ro` | Container cannot modify them |
-| `n8n_data:/home/node/.n8n` | Docker named volume for data |
+| `./n8n-data:/home/node/.n8n` | Bind mount: host directory next to the compose file, writable by UID 1000 |
 
 Required variables use the `${VAR:?message}` form, so Compose refuses to start with a missing value.
 
@@ -203,21 +210,21 @@ Required variables use the `${VAR:?message}` form, so Compose refuses to start w
 | Mistake | Why it breaks things |
 |---------|----------------------|
 | Using `latest` | Version changes unexpectedly; the pinned tag must also exist for ARM64 |
-| `docker compose down -v` on data you need | Deletes the named volume and the database with it |
-| Running Compose from another directory or project name | Creates a new empty volume instead of reusing the existing one |
+| Deleting or overwriting `n8n-data` | It holds the database and encryption key. `docker compose down -v` does not remove a bind mount, but deleting the directory does |
+| Running Compose from another directory | The relative path `./n8n-data` can mount an empty directory instead of your data; confirm with `docker inspect n8n` |
+| `n8n-data` not writable by UID 1000 | The container user cannot write its data directory |
 | Replacing the encryption key on an existing instance | Stored credentials can no longer be decrypted |
 | Treating the tunnel allowlist as authentication | It only limits paths; verify webhook signatures and keep application authentication |
 | Using `noTLSVerify`, disabling secure cookies or making the key world-readable to silence an error | Hides the cause; fix the underlying issue instead |
-| Committing `.env`, tunnel credentials, the Cloudflare login certificate, databases or backups | Ignore rules do not remove tracked files or old history; rotate anything exposed |
+| Committing `.env`, `n8n-data`, tunnel credentials, the Cloudflare login certificate, databases or backups | Ignore rules do not remove tracked files or old history; rotate anything exposed |
 | Assuming an API key can read private Drive or Sheets data | Those operations need OAuth2 user authorization |
 
 ---
 
 ## Observations (not stated in the source docs)
 
-These come from comparing the files in the source repository; check them against the live host:
+These come from reading the source files; check them against the live host:
 
-- **Docker volume versus host folder.** The Compose reference keeps n8n data in the Docker named volume `n8n_data`, which Docker manages in its own storage area. `backup.sh` and the backup chapter archive a different thing: the host folder `~/n8n/n8n-data/`, described as the data directory. The source does not say how that folder relates to the volume, so confirm on the live host that the folder actually contains the n8n data before relying on the backup.
 - **Private key mode.** `renew-certs.sh` sets mode 644 on the copied files, including the private key. The source docs acknowledge this and say to keep the certificate directory itself private on the host.
 
 ---
@@ -232,7 +239,7 @@ These come from comparing the files in the source repository; check them against
 | Cloudflare 502 | Origin unreachable from the connector | Reachability from `cloudflared`'s network namespace, port, protocol, TLS verification |
 | OAuth redirect mismatch | URI in n8n differs from the one registered at Google | Compare the credential's callback URL with the registered URI |
 | Webhook not reachable | Test path used, workflow inactive, or blocked by ingress | Production vs test path, workflow active, ingress rules |
-| Empty n8n after redeploy | Different Compose project name or volume | Project name, mounted volume, data location |
+| Empty n8n after redeploy | Compose run from a different directory, so `./n8n-data` resolved elsewhere | Directory the compose file runs from, mount source in `docker inspect n8n`, data location |
 | Credentials cannot decrypt | Wrong encryption key or mismatched database | Original key and matching database |
 
 Useful checks:
@@ -253,6 +260,7 @@ Sanitize any output before sharing it: remove tokens, cookies, authorization cod
 ```text
 Host:         Raspberry Pi 5 (8GB), Ubuntu Server 24.04, Docker + Compose v2 from Ubuntu packages
 n8n:          n8nio/n8n:2.49.8, SQLite, HTTPS served by n8n itself
+Data:         ./n8n-data bind mount -> /home/node/.n8n (owned by UID 1000)
 Private path: Tailscale (SSH, admin, certificates)
 Public path:  Cloudflare Tunnel -> OAuth callback + /webhook/* only, everything else 404
 Secrets:      .env (chmod 600), tunnel credentials, encryption key -- never in Git
